@@ -69,6 +69,15 @@ a{color:inherit}
 .cstat.ok b{color:var(--ok)}
 .sublbl{font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:-6px}
 .funl{display:grid}
+details.fold{display:block}
+details.fold>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;-webkit-user-select:none;user-select:none}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::after{content:"";flex:none;margin-left:auto;width:8px;height:8px;margin-right:6px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px);transition:transform .2s}
+details.fold[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}
+details.fold>.foldbody{display:grid;gap:14px;margin-top:14px}
+details.fold.sub{border-top:1px solid var(--line);padding-top:10px}
+details.fold.sub>summary .sublbl{margin:0;font-size:13.5px;color:var(--ink)}
+details.fold.sub>.foldbody{margin-top:10px}
 .fr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line)}
 .fr:first-child{border-top:0;padding-top:2px}
 .fr span{font-weight:600}

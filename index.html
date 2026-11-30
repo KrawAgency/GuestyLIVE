@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- GuestyLIVE · v1.39 -->
+<!-- GuestyLIVE · v1.40 -->
 <html lang="es-MX">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GuestyLIVE v1.39</title>
+<title>GuestyLIVE v1.40</title>
 <meta name="theme-color" content="#F3F6F6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0C1312" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
@@ -352,6 +352,15 @@ main.col{padding-block:6px 48px;display:grid;grid-template-columns:minmax(0,1fr)
 .shiftrow .on{color:var(--ok)}
 .cstat em{font-style:normal;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 .funl{display:grid}
+details.fold{display:block}
+details.fold>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;-webkit-user-select:none;user-select:none}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::after{content:"";flex:none;margin-left:auto;width:8px;height:8px;margin-right:6px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px);transition:transform .2s}
+details.fold[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}
+details.fold>.foldbody{display:grid;gap:14px;margin-top:14px}
+details.fold.sub{border-top:1px solid var(--line);padding-top:10px}
+details.fold.sub>summary .sublbl{margin:0;font-size:13.5px;color:var(--ink)}
+details.fold.sub>.foldbody{margin-top:10px}
 .fr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line)}
 .fr:first-child{border-top:0;padding-top:2px}
 .fr span{font-weight:600}
@@ -482,7 +491,7 @@ function fitUI(){
 fitUI(); addEventListener('resize', () => { if (fitUI() && typeof fitWrap === 'function') fitWrap() });
 
 /* ============ CONFIGURACIÓN (edítala aquí) ============ */
-const APP_VERSION = '1.39';   // súbela en cada cambio
+const APP_VERSION = '1.40';   // súbela en cada cambio
 const CFG = {
   QPRE: { NQ:['No califica','stop'], NC:['No contactado','warn'], CO:['Contactado','acc'], Q:['Calificado','ok'], CT:['CT','own'] },
   QOUT: { NS:['No show','stop'], Q:['Calificó','ok'], QA:['Calificó A','ok'], QB:['Calificó B','ok'], CT:['CT','own'], CTG:['CTG','own'], NQ:['No calificó','stop'] },
@@ -1734,7 +1743,8 @@ function paintTurno(){
       <div class="blactions"><label class="btn soft sm" for="fileRep">Cruzar con reporte</label>${Object.keys(ACT.recs).length ? '<button class="btn soft sm" type="button" data-actcsv>Descargar CSV</button>' : ''}</div>
       <p class="hint">Después de ${CFG.CALLS_KEEP_DAYS} días los abordados se quedan sin nombre; los números se conservan. El respaldo de Pendientes también guarda este registro.</p>
     </section>`;
-  m.innerHTML = head + resHTML() + per + rates + funnel + why + org + misc + list + tools;
+  const F = (k, h, d) => window.GLResumen ? GLResumen.box(k, h, d) : h;   // secciones plegables (se recuerda cuáles abriste)
+  m.innerHTML = head + resHTML() + per + rates + F('t-embudo', funnel, true) + F('t-why', why, false) + F('t-org', org, false) + F('t-misc', misc, false) + F('t-list', list, false) + F('t-tools', tools, false);
 }
 function actCSV(){
   const out = [['fecha','hora','habitacion','nombre','origen','no_califica','motivo','informado','cupon','interesado','firma','asistio','q_out','contrato']];

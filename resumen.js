@@ -12,6 +12,19 @@
   const mLabel = (k, long) => { if (/^\d{4}$/.test(k)) return 'Año ' + k; const [y, m] = k.split('-').map(Number); return (long ? MESL : MES)[m-1] + (long ? ' ' + y : ' ' + String(y).slice(2)) };
   const fecha = ts => new Date(ts).toLocaleString('es-MX', {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}).replace(/\./g,'');
 
+  // Secciones plegables: el estado (abierta/cerrada) se recuerda en este dispositivo
+  const FKEY = 'guestylive_plegado';
+  let FOLD = {}; try{ FOLD = JSON.parse(localStorage.getItem(FKEY) || '{}') || {} }catch(e){}
+  const isOpen = (k, d) => k in FOLD ? !!FOLD[k] : d;
+  document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.fold){ FOLD[d.dataset.fold] = d.open; try{ localStorage.setItem(FKEY, JSON.stringify(FOLD)) }catch(_){} } }, true);
+  function fold(k, title, body, def, sub){
+    return `<details class="fold${sub ? ' sub' : ''}" data-fold="${k}"${isOpen(k, def) ? ' open' : ''}><summary>${sub ? `<span class="sublbl">${title}</span>` : `<h3>${title}</h3>`}</summary><div class="foldbody">${body}</div></details>`;
+  }
+  // Convierte <section class="box"><h3>Título</h3>…</section> en plegable
+  function box(k, html, def){
+    const m = /^\s*<section class="box"><h3>([\s\S]*?)<\/h3>([\s\S]*)<\/section>\s*$/.exec(html || '');
+    return m ? `<section class="box">${fold(k, m[1], m[2], def)}</section>` : (html || '');
+  }
   function local(){ try{ return JSON.parse(localStorage.getItem(KEY) || 'null') }catch(e){ return null } }
   function save(s){ try{ localStorage.setItem(KEY, JSON.stringify(s)); return true }catch(e){ return false } }
   const newer = (a, b) => !a ? b : !b ? a : (b.gen > a.gen ? b : a);
@@ -76,22 +89,19 @@
         ${row('Duración presentación', y.dur ? y.dur + ' min' : '—', r.dur ? r.dur + ' min' : '—')}
       </tbody></table></div>`;
     const sl = Object.entries(y.sala || {}).sort((a,b) => b[1].t - a[1].t);
-    const salas = sl.length ? `<div class="sublbl">Por sala de ventas</div>
-      <div style="overflow-x:auto"><table class="htable"><thead><tr><th>Sala</th><th>Tours</th><th>Asist.</th><th>Q</th><th>CT</th><th>Ventas</th></tr></thead><tbody>
+    const salas = sl.length ? `<div style="overflow-x:auto"><table class="htable"><thead><tr><th>Sala</th><th>Tours</th><th>Asist.</th><th>Q</th><th>CT</th><th>Ventas</th></tr></thead><tbody>
         ${sl.map(([k,v]) => `<tr><td>${esc(SALAS[k] || k)}${SALAS[k] ? ` <small>${esc(k)}</small>` : ''}</td><td>${v.t}</td><td>${v.a}</td><td>${v.q}</td><td>${v.ct}</td><td>${v.v}${v.v ? ` <small>${money(v.vol)}</small>` : ''}</td></tr>`).join('')}
       </tbody></table></div>` : '';
     const mot = Object.entries(y.mot).sort((a,b) => b[1]-a[1]);
     const qp = Object.entries(y.qpre).sort((a,b) => b[1]-a[1]);
-    const why = sinCerrar ? `<div class="sublbl">Por qué no cerraste (${sinCerrar}, según el comentario)</div>
-      <div class="chiprow wrap">${mot.length ? mot.map(([k,v]) => `<span class="chip">${esc(k)} ${v}</span>`).join('') : '<span class="chip">Sin código</span>'}</div>
+    const why = sinCerrar ? `<div class="chiprow wrap">${mot.length ? mot.map(([k,v]) => `<span class="chip">${esc(k)} ${v}</span>`).join('') : '<span class="chip">Sin código</span>'}</div>
       <div class="hint">Q.PRE: ${qp.map(([k,v]) => `${esc(k || 'vacío')} ${v}`).join(' · ')}</div>` : '';
     // Dashboard de todos: el del mes si lo cargaste; si no, el del año
     const dk = s.dash && (s.dash[sel] ? sel : s.dash[sel.slice(0,4)] ? sel.slice(0,4) : null);   // en "Año" usa el dashboard anual
     let dash = '';
     if (dk){
       const d = s.dash[dk], Y = d.yo, R = d.resto;
-      dash = Y ? `<div class="sublbl">Contra el equipo · dashboard ${esc(mLabel(dk, true))}</div>
-      <div style="overflow-x:auto"><table class="htable"><thead><tr><th></th><th>Tú</th><th>Resto (${R.n})</th></tr></thead><tbody>
+      dash = Y ? `<div style="overflow-x:auto"><table class="htable"><thead><tr><th></th><th>Tú</th><th>Resto (${R.n})</th></tr></thead><tbody>
         ${row('Tours', Y.bo + ` <small>${Y.rank}.º de ${d.n}</small>`, R.bo)}
         ${row('Asistencia', pct(Y.bo - Y.ns, Y.bo), pct(R.bo - R.ns, R.bo))}
         ${row('Ventas', Y.s, R.s)}
@@ -103,18 +113,23 @@
     }
     const tr = ms.slice(0, 12).map(k => { const z = s.meses[k].yo, a = asis(z), dn = done(z), c = s.meses[k].crm !== false;
       return `<tr><td style="white-space:nowrap">${esc(mLabel(k))}</td><td>${c ? z.ab : '—'}</td><td>${z.tours}</td><td>${pct(a, dn)}</td><td>${z.q}</td><td>${z.ct}</td><td>${z.ventas}</td></tr>` }).join('');
-    const trend = ms.length > 1 ? `<div class="sublbl">Tendencia</div><div style="overflow-x:auto"><table class="htable"><thead><tr><th>Mes</th><th>Abord.</th><th>Tours</th><th>Asist.</th><th>Q</th><th>CT</th><th>Ventas</th></tr></thead><tbody>${tr}</tbody></table></div>` : '';
-    return `<section class="box res"><h3>${isY ? 'Resumen del año · ' + esc(sel) : 'Resumen del mes · ' + esc(mLabel(sel, true))}</h3>
-      <div class="dates"><div class="daterow">${chips}</div></div>
+    const trend = ms.length > 1 ? `<div style="overflow-x:auto"><table class="htable"><thead><tr><th>Mes</th><th>Abord.</th><th>Tours</th><th>Asist.</th><th>Q</th><th>CT</th><th>Ventas</th></tr></thead><tbody>${tr}</tbody></table></div>` : '';
+    const title = isY ? 'Resumen del año · ' + esc(sel) : 'Resumen del mes · ' + esc(mLabel(sel, true));
+    const inner = `<div class="dates"><div class="daterow">${chips}</div></div>
       <div class="cstats">
         <div class="cstat"><b>${abN}</b><span>Abordados</span></div>
         <div class="cstat ok"><b>${y.tours}</b><span>Tours</span></div>
         <div class="cstat ok"><b>${cierre}</b><span>Cierre</span></div>
       </div>
-      ${funnel}${cmp}${salas}${why}${dash}${trend}
+      ${funnel}
+      ${fold('res-cmp', `Tú contra el resto ${esc((s.locs || []).join(', ') || 'del hotel')}`, cmp, false, true)}
+      ${salas ? fold('res-sala', 'Por sala de ventas', salas, false, true) : ''}
+      ${why ? fold('res-why', `Por qué no cerraste (${sinCerrar})`, why, false, true) : ''}
+      ${dash ? fold('res-eq', `Contra el equipo · dashboard ${esc(mLabel(dk, true))}`, dash, false, true) : ''}
+      ${trend ? fold('res-trend', 'Tendencia por mes', trend, false, true) : ''}
       <div class="hint">Cruce del ${esc(fecha(s.gen))} · los tours de ese día en adelante cuentan como pendientes.</div>
-      <div class="blactions">${btn}</div>
-    </section>`;
+      <div class="blactions">${btn}</div>`;
+    return `<section class="box res">${fold('res', title, inner, true)}</section>`;
   }
-  window.GLResumen = {KEY, load, local, save, newer, html, months, mLabel};
+  window.GLResumen = {KEY, load, local, save, newer, html, months, mLabel, fold, box};
 })();
