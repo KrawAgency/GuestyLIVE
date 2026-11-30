@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- GuestyLIVE · v1.40 -->
+<!-- GuestyLIVE · v1.41 -->
 <html lang="es-MX">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GuestyLIVE v1.40</title>
+<title>GuestyLIVE v1.41</title>
 <meta name="theme-color" content="#F3F6F6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0C1312" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="resumen.js"></script>
+<script src="resumen.js?v=1.41"></script>   <!-- súbele el ?v= junto con la versión: así el navegador no usa un resumen.js viejo -->
 <style>
 /* Layout: app de una mano — saludo arriba, buscador fijo, lista de "llaveros" de habitación; la ficha sube como hoja desde abajo */
 :root{
@@ -491,7 +491,7 @@ function fitUI(){
 fitUI(); addEventListener('resize', () => { if (fitUI() && typeof fitWrap === 'function') fitWrap() });
 
 /* ============ CONFIGURACIÓN (edítala aquí) ============ */
-const APP_VERSION = '1.40';   // súbela en cada cambio
+const APP_VERSION = '1.41';   // súbela en cada cambio
 const CFG = {
   QPRE: { NQ:['No califica','stop'], NC:['No contactado','warn'], CO:['Contactado','acc'], Q:['Calificado','ok'], CT:['CT','own'] },
   QOUT: { NS:['No show','stop'], Q:['Calificó','ok'], QA:['Calificó A','ok'], QB:['Calificó B','ok'], CT:['CT','own'], CTG:['CTG','own'], NQ:['No calificó','stop'] },
@@ -1743,7 +1743,7 @@ function paintTurno(){
       <div class="blactions"><label class="btn soft sm" for="fileRep">Cruzar con reporte</label>${Object.keys(ACT.recs).length ? '<button class="btn soft sm" type="button" data-actcsv>Descargar CSV</button>' : ''}</div>
       <p class="hint">Después de ${CFG.CALLS_KEEP_DAYS} días los abordados se quedan sin nombre; los números se conservan. El respaldo de Pendientes también guarda este registro.</p>
     </section>`;
-  const F = (k, h, d) => window.GLResumen ? GLResumen.box(k, h, d) : h;   // secciones plegables (se recuerda cuáles abriste)
+  const F = (k, h, d) => { try{ return window.GLResumen && typeof GLResumen.box === 'function' ? GLResumen.box(k, h, d) : h }catch(e){ return h } };   // secciones plegables (se recuerda cuáles abriste)
   m.innerHTML = head + resHTML() + per + rates + F('t-embudo', funnel, true) + F('t-why', why, false) + F('t-org', org, false) + F('t-misc', misc, false) + F('t-list', list, false) + F('t-tools', tools, false);
 }
 function actCSV(){
@@ -1772,7 +1772,8 @@ function actMerge(inc){
 }
 // Resumen del mes: lo calcula cruce.html (aquí solo se leen los números)
 let RESUM = null, RESUM_M = null;
-const resHTML = () => window.GLResumen ? GLResumen.html(RESUM, RESUM_M) : '';
+// Si resumen.js falla o es de otra versión, Turno sigue funcionando sin la tarjeta
+const resHTML = () => { try{ return window.GLResumen ? GLResumen.html(RESUM, RESUM_M) : '' }catch(e){ return '' } };
 $('#mainT').addEventListener('click', e => {
   const rm = e.target.closest('[data-resm]'); if (rm){ RESUM_M = rm.dataset.resm; paintTurno(); return }
   const li = e.target.closest('[data-recopen]'); if (li){ openSheet(li.dataset.recopen); return }
@@ -1922,7 +1923,7 @@ function loadDemo(){
   else { if (saved) store.del(KEY); loadDemo() }
   listaLoad();
   paintCalls();
-  if (window.GLResumen) GLResumen.load(s => { RESUM = s; paintTurno() });
+  try{ if (window.GLResumen) GLResumen.load(s => { RESUM = s; try{ paintTurno() }catch(e){} }) }catch(e){}
   if (blOld()) setTimeout(() => toast('Tienes pendientes de otro día sin pasar al CRM'), 600);
 })();
 </script>
