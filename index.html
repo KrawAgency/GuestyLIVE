@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- GuestyLIVE · v1.42 -->
+<!-- GuestyLIVE · v1.43 -->
 <html lang="es-MX">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GuestyLIVE v1.42</title>
+<title>GuestyLIVE v1.43</title>
 <meta name="theme-color" content="#F3F6F6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0C1312" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="resumen.js?v=1.42"></script>   <!-- súbele el ?v= junto con la versión: así el navegador no usa un resumen.js viejo -->
+<script src="resumen.js?v=1.43"></script>   <!-- súbele el ?v= junto con la versión: así el navegador no usa un resumen.js viejo -->
 <style>
 /* Layout: app de una mano — saludo arriba, buscador fijo, lista de "llaveros" de habitación; la ficha sube como hoja desde abajo */
 :root{
@@ -491,7 +491,7 @@ function fitUI(){
 fitUI(); addEventListener('resize', () => { if (fitUI() && typeof fitWrap === 'function') fitWrap() });
 
 /* ============ CONFIGURACIÓN (edítala aquí) ============ */
-const APP_VERSION = '1.42';   // súbela en cada cambio
+const APP_VERSION = '1.43';   // súbela en cada cambio
 const CFG = {
   QPRE: { NQ:['No califica','stop'], NC:['No contactado','warn'], CO:['Contactado','acc'], Q:['Calificado','ok'], CT:['CT','own'] },
   QOUT: { NS:['No show','stop'], Q:['Calificó','ok'], QA:['Calificó A','ok'], QB:['Calificó B','ok'], CT:['CT','own'], CTG:['CTG','own'], NQ:['No calificó','stop'] },
@@ -1773,7 +1773,7 @@ function actMerge(inc){
 // Resumen del mes: lo calcula cruce.html (aquí solo se leen los números)
 let RESUM = null, RESUM_M = null;
 // Si resumen.js falla o es de otra versión, Turno sigue funcionando sin la tarjeta
-const resHTML = () => { try{ return window.GLResumen ? GLResumen.html(RESUM, RESUM_M) : '' }catch(e){ return '' } };
+const resHTML = () => { try{ return window.GLResumen ? GLResumen.html(RESUM, RESUM_M, {calls:CALLS}) : '' }catch(e){ return '' } };   // las llamadas de este dispositivo se ven en vivo
 $('#mainT').addEventListener('click', e => {
   const rm = e.target.closest('[data-resm]'); if (rm){ RESUM_M = rm.dataset.resm; paintTurno(); return }
   const li = e.target.closest('[data-recopen]'); if (li){ openSheet(li.dataset.recopen); return }

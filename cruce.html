@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- GuestyLIVE · Cruce v1.3 -->
+<!-- GuestyLIVE · Cruce v1.4 -->
 <html lang="es-MX">
 <head>
 <meta charset="utf-8">
@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="resumen.js?v=1.42"></script>
+<script src="resumen.js?v=1.43"></script>
 <style>
 :root{
   --bg:#F3F6F6; --surface:#FFFFFF; --sunk:#EDF2F1; --ink:#13201E; --muted:#61716D; --line:#E0E8E6;
@@ -110,7 +110,7 @@ select,input[type=password],input[type=text]{font:inherit;font-size:15px;min-hei
   <section class="box">
     <h3>1 · Carga reportes</h3>
     <p class="hint">Puedes cargar varios a la vez y en cualquier orden: llegadas o in-house del CRM, tu dashboard de tours (R53), hosteo y dashboard de todos. La app reconoce cada uno por sus columnas y no cuenta doble si se enciman.</p>
-    <div class="blactions"><label class="btn" for="files">Agregar reportes</label><input id="files" type="file" accept=".xlsx,.xls,.csv" multiple hidden></div>
+    <div class="blactions"><label class="btn" for="files">Agregar reportes</label><input id="files" type="file" accept=".xlsx,.xls,.csv" multiple hidden><button class="btn soft sm" type="button" id="reproc">Recalcular</button></div>
     <div id="pending"></div>
     <div id="sources"></div>
   </section>
@@ -270,7 +270,7 @@ const CORE = (() => {
     const reOpen = new RegExp('\\bOPEN\\s+' + ME + '\\b'), reWbd = new RegExp('\\bWBD\\s*\\d*\\s*' + ME + '\\b');
     const tours = Object.values(db.tours || {}), H = db.hosteo || {}, crm = Object.values(db.crm || {});
     const mine = new Set(tours.map(t => t.folio));
-    const M = {}, get = k => M[k] || (M[k] = {yo:{...blank(), ab:0, abiertos:0, otro:0, despues:0, pendInv:0, wbd:0, wbdTour:0, wbdOtro:0, ventas:0, vol:0, canc:0, vcanc:0, pe:0, sala:{}, vst:{}, mot:{}, qpre:{}}, resto:blank(), ventasHotel:null});
+    const M = {}, get = k => M[k] || (M[k] = {yo:{...blank(), ab:0, abiertos:0, otro:0, despues:0, pendInv:0, wbd:0, wbdTour:0, wbdOtro:0, llam:{n:0, a:0, w:0, res:{}}, ventas:0, vol:0, canc:0, vcanc:0, pe:0, sala:{}, vst:{}, mot:{}, qpre:{}}, resto:blank(), ventasHotel:null});
 
     // Tus tours (dashboard R53): firmas, asistencia, Q/CT, ventas
     for (const t of tours){
@@ -333,12 +333,18 @@ const CORE = (() => {
     // El dashboard anual trae ventas de años anteriores pero no sus tours: un mes que solo tiene ventas
     // (sin tours sin venta) y que no cubre el CRM ni el hosteo no es un mes completo; se deja fuera.
     const hostMonths = new Set(Object.values(H).map(h => mon(h.arr)).filter(Boolean));
+    // Llamadas del registro de GuestyLIVE (mismo dispositivo): cuántas, cuántas contestaron y en qué quedaron
+    const callMonths = new Set();
+    for (const c of (opt.calls || [])){
+      const k = mon(c.day); if (!k) continue; callMonths.add(k);
+      const L = get(k).yo.llam; L.n++; if (c.ans === 'si') L.a++; if (c.res){ L.res[c.res] = (L.res[c.res] || 0) + 1; if (c.res === 'WBD') L.w++ }
+    }
     const meses = {};
     for (const [k, m] of Object.entries(M)){
-      if (!m.yo.sinVenta && !crmMonths.has(k) && !hostMonths.has(k)) continue;
+      if (!m.yo.sinVenta && !crmMonths.has(k) && !hostMonths.has(k) && !callMonths.has(k)) continue;
       const y = m.yo;
       for (const v of Object.values(y.sala)) v.vol = Math.round(v.vol);
-      const yo = {...fin(y), abiertos:y.abiertos, otro:y.otro, despues:y.despues, pendInv:y.pendInv, wbd:y.wbd, wbdTour:y.wbdTour, wbdOtro:y.wbdOtro, ventas:y.ventas, vol:Math.round(y.vol), canc:y.canc, vcanc:Math.round(y.vcanc), pe:y.pe, sala:y.sala, vst:y.vst, mot:y.mot, qpre:y.qpre};
+      const yo = {...fin(y), abiertos:y.abiertos, otro:y.otro, despues:y.despues, pendInv:y.pendInv, wbd:y.wbd, wbdTour:y.wbdTour, wbdOtro:y.wbdOtro, llam:y.llam, ventas:y.ventas, vol:Math.round(y.vol), canc:y.canc, vcanc:Math.round(y.vcanc), pe:y.pe, sala:y.sala, vst:y.vst, mot:y.mot, qpre:y.qpre};
       yo.ab = yo.abiertos + yo.otro + yo.pendInv + yo.tours;
       meses[k] = {yo, resto:fin(m.resto), ventasHotel:m.ventasHotel, crm:crmMonths.has(k)};
     }
@@ -443,11 +449,14 @@ function paintSources(){
       ${line('crm', cnt.crm, 'huéspedes', rg(r.crm))}
       ${line('tours', cnt.tours, 'tours', rg(r.tours))}
       ${line('hosteo', cnt.hosteo, 'tours del hotel', rg(r.hosteo))}
+      <div class="src"><b>Tus llamadas (GuestyLIVE)</b><em>${localCalls().length}</em><small>Se leen solas del registro de este dispositivo al procesar</small></div>
       <div class="src"><b>${KIND.dash}</b><em>${cnt.dash} periodo${cnt.dash===1?'':'s'}</em><small>${cnt.dash ? Object.keys(DB.dash).sort().map(k => esc(GLResumen.mLabel(k, true))).join(' · ') : 'Sin cargar'}</small></div>
     </div>` : '';
 }
+// Tu registro de llamadas de GuestyLIVE en este dispositivo (sin nombres: solo día, si contestaron y el resultado)
+function localCalls(){ try{ const r = JSON.parse(localStorage.getItem('guestylive_llamadas') || 'null'); return (r && Array.isArray(r.calls) ? r.calls : []).map(c => ({day:c.day, ans:c.ans, res:c.res})) }catch(e){ return [] } }
 function process(){
-  SUM = CORE.compute(DB, {me:CFG.me, code:CFG.code, today:dayKey()});
+  SUM = CORE.compute(DB, {me:CFG.me, code:CFG.code, today:dayKey(), calls:localCalls()});
   GLResumen.save(SUM); SEL = null;
   paintPreview(); paintSources(); paintPub();
   const n = SUM.meses ? Object.keys(SUM.meses).length : 0;
@@ -492,6 +501,7 @@ document.addEventListener('click', async e => {
   if (t.id === 'tkSave'){ const v = $('#tk').value.trim(); if (!v) return; ls.set(TOKEN_KEY, v); paintPub(); toast('Token guardado en este dispositivo.'); return }
   if (t.id === 'tkDel'){ try{ localStorage.removeItem(TOKEN_KEY) }catch(e){} paintPub(); return }
   if (t.id === 'doPub'){ publish(); return }
+  if (t.id === 'reproc'){ process(); return }
   if (t.id === 'wipe'){
     if (!t.classList.contains('armed')){ t.classList.add('armed'); t.textContent = 'Toca otra vez para borrar'; setTimeout(() => { t.classList.remove('armed'); t.textContent = 'Borrar reportes cargados' }, 3000); return }
     DB = {crm:{}, tours:{}, hosteo:{}, dash:{}, files:[]}; await IDB.clear(); paintSources(); toast('Reportes borrados. El resumen se queda hasta que vuelvas a procesar.');

@@ -46,6 +46,7 @@
       for (const k of ['tours','pend','ns','q','ct','ot','dir','abiertos','otro','despues','pendInv','wbd','wbdTour','wbdOtro','ventas','vol','canc','vcanc','pe','ab']) o[k] += z[k] || 0;
       for (const [k, v] of Object.entries(z.sala || {})) addObj(o.sala[k] || (o.sala[k] = {}), v);
       for (const k of ['otc','vst','mot','qpre']) addObj(o[k], z[k]);
+      if (z.llam){ o.llam = o.llam || {n:0, a:0, w:0, res:{}}; o.llam.n += z.llam.n; o.llam.a += z.llam.a; o.llam.w += z.llam.w; addObj(o.llam.res, z.llam.res) }
       if (z.lead != null){ ls += z.lead * z.tours; lw += z.tours } if (z.dur != null){ ds += z.dur * z.tours; dw += z.tours }
     }
     o.lead = lw ? +(ls / lw).toFixed(1) : null; o.dur = dw ? Math.round(ds / dw) : null;
@@ -58,7 +59,20 @@
   function asis(y){ return y.q + y.ct + y.ot }
   function done(y){ return y.tours - y.pend }
 
+  // Llamadas: el registro de este dispositivo (en vivo) gana si tiene más que lo publicado
+  function liveCalls(calls){
+    const M = {};
+    for (const c of calls || []){ const k = String(c.day || '').slice(0,7); if (!k) continue; const L = M[k] || (M[k] = {n:0, a:0, w:0, res:{}}); L.n++; if (c.ans === 'si') L.a++; if (c.res){ L.res[c.res] = (L.res[c.res] || 0) + 1; if (c.res === 'WBD') L.w++ } }
+    return M;
+  }
   function html(s, sel, opt = {}){
+    if (s && s.meses && opt.calls && opt.calls.length){
+      const live = liveCalls(opt.calls); s = {...s, meses:{...s.meses}};
+      for (const [k, L] of Object.entries(live)){
+        const m = s.meses[k]; if (!m) continue;
+        if (!m.yo.llam || L.n > m.yo.llam.n) s.meses[k] = {...m, yo:{...m.yo, llam:L}};
+      }
+    }
     const link = opt.link !== false;
     const btn = link ? `<a class="btn soft sm" href="cruce.html" style="text-decoration:none">Procesar reportes</a>` : '';
     if (!s || !s.meses || !Object.keys(s.meses).length) return `<section class="box res"><h3>Resumen del mes</h3>
@@ -76,7 +90,9 @@
         ${fr('Tours (firmas)', y.tours, `${y.dir} DIR · ${y.tours - y.dir} agendados${y.lead != null ? ` · invitas ${y.lead} día${y.lead===1?'':'s'} antes en promedio` : ''}`)}
         ${fr('Asistieron', A, `${y.q} Q · ${y.ct} CT · ${y.ns} NS${y.ot ? ` · ${y.ot} otros (${esc(Object.entries(y.otc).map(([k,v]) => k + ' ' + v).join(', '))})` : ''}${y.pend ? ` · ${y.pend} pendiente${y.pend===1?'':'s'} (tour hoy o después)` : ''}`)}
         ${fr('Ventas', y.ventas, [y.ventas ? money(y.vol) : '', y.canc ? `${y.canc} cancelada${y.canc===1?'':'s'} (${money(y.vcanc)})` : '', y.pe ? `${y.pe} pendiente${y.pe===1?'':'s'}` : ''].filter(Boolean).join(' · '))}
-        ${hasCRM && y.wbd != null ? fr('Llamadas WBD', y.wbd, `Le llamaste (WBD ${esc(s.me)}) · no cuentan como abordados${y.wbdTour ? ` · ${y.wbdTour} terminaron en tour contigo` : ''}${y.wbdOtro ? ` · ${y.wbdOtro} con INV de otro` : ''}`, 'sub') : ''}
+        ${(() => { const L = y.llam, crm = hasCRM && y.wbd ? `${y.wbd} con nota WBD ${esc(s.me)} en el CRM${y.wbdTour ? ` (${y.wbdTour} terminaron en tour contigo)` : ''}` : '';
+          if (L && L.n) return fr('Llamadas', L.n, `${L.a} contestaron (${pct(L.a, L.n)}) · ${L.w} WBD${L.a ? ` (${pct(L.w, L.a)} de contestadas)` : ''}${crm ? ' · ' + crm : ''} · no cuentan como abordados`, 'sub');
+          return hasCRM && y.wbd ? fr('Llamadas WBD', y.wbd, `${crm} · tu registro de llamadas de GuestyLIVE no tiene ese mes`, 'sub') : '' })()}
         ${fr('Lo cerró otro', y.otro, `de tus OPEN que después tuvieron INV${y.despues ? ` · ${y.despues} los cerraste tú después` : ''}${y.pendInv ? ` · ${y.pendInv} con tour pendiente` : ''}`, 'sub')}
       </div>`;
     const row = (l, a, b) => `<tr><td>${l}</td><td><b>${a}</b></td><td>${b}</td></tr>`;
