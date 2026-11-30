@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- GuestyLIVE · v1.41 -->
+<!-- GuestyLIVE · v1.42 -->
 <html lang="es-MX">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GuestyLIVE v1.41</title>
+<title>GuestyLIVE v1.42</title>
 <meta name="theme-color" content="#F3F6F6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0C1312" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="resumen.js?v=1.41"></script>   <!-- súbele el ?v= junto con la versión: así el navegador no usa un resumen.js viejo -->
+<script src="resumen.js?v=1.42"></script>   <!-- súbele el ?v= junto con la versión: así el navegador no usa un resumen.js viejo -->
 <style>
 /* Layout: app de una mano — saludo arriba, buscador fijo, lista de "llaveros" de habitación; la ficha sube como hoja desde abajo */
 :root{
@@ -491,7 +491,7 @@ function fitUI(){
 fitUI(); addEventListener('resize', () => { if (fitUI() && typeof fitWrap === 'function') fitWrap() });
 
 /* ============ CONFIGURACIÓN (edítala aquí) ============ */
-const APP_VERSION = '1.41';   // súbela en cada cambio
+const APP_VERSION = '1.42';   // súbela en cada cambio
 const CFG = {
   QPRE: { NQ:['No califica','stop'], NC:['No contactado','warn'], CO:['Contactado','acc'], Q:['Calificado','ok'], CT:['CT','own'] },
   QOUT: { NS:['No show','stop'], Q:['Calificó','ok'], QA:['Calificó A','ok'], QB:['Calificó B','ok'], CT:['CT','own'], CTG:['CTG','own'], NQ:['No calificó','stop'] },
@@ -1601,8 +1601,8 @@ function actReconcile(list){
 // Del reporte: los que tienen "OPEN Fer" en comentarios son tuyos aunque no los hayas registrado en la app.
 // Se agregan como abordados (día = su llegada, porque el reporte no dice cuándo los abordaste).
 // Su INV NO se da por tuyo: OPEN quiere decir que no lo cerraste; si después tiene INV pudo cerrarlo otro. Tus firmas reales salen del cruce (dashboard R53).
-const myOpen = r => { const c = norm(r.cmt), me = norm(CFG.ME), m = c.match(/\bOPEN\s+([A-Z]+)/); return (!!m && m[1] === me) || myWBD(r) };
-// "WBD 14 FER", "WBD5 FER": llamada tuya anotada en el CRM (así la escribe la app)
+// OPEN Fer = hablaste con él e intentaste invitarlo → abordado. "WBD 14 FER" = solo le llamaste: no es abordaje.
+const myOpen = r => { const m = norm(r.cmt).match(/\bOPEN\s+([A-Z]+)/); return !!m && m[1] === norm(CFG.ME) };
 const myWBD = r => new RegExp('\\bWBD\\s*\\d*\\s*' + norm(CFG.ME) + '\\b').test(norm(r.cmt));
 function actImportMine(list){
   let add = 0, claim = 0;

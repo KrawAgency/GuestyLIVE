@@ -40,10 +40,10 @@
   // Año: suma de los meses de ese año (promedios de días y duración pesados por tours)
   function addObj(a, b){ for (const [k,v] of Object.entries(b || {})) a[k] = (a[k] || 0) + v; return a }
   function sumSide(list){
-    const o = {tours:0, pend:0, ns:0, q:0, ct:0, ot:0, otc:{}, dir:0, lead:null, dur:null, abiertos:0, otro:0, despues:0, pendInv:0, ventas:0, vol:0, canc:0, vcanc:0, pe:0, sala:{}, vst:{}, mot:{}, qpre:{}, ab:0};
+    const o = {tours:0, pend:0, ns:0, q:0, ct:0, ot:0, otc:{}, dir:0, lead:null, dur:null, abiertos:0, otro:0, despues:0, pendInv:0, wbd:0, wbdTour:0, wbdOtro:0, ventas:0, vol:0, canc:0, vcanc:0, pe:0, sala:{}, vst:{}, mot:{}, qpre:{}, ab:0};
     let lw = 0, ls = 0, dw = 0, ds = 0;
     for (const z of list){
-      for (const k of ['tours','pend','ns','q','ct','ot','dir','abiertos','otro','despues','pendInv','ventas','vol','canc','vcanc','pe','ab']) o[k] += z[k] || 0;
+      for (const k of ['tours','pend','ns','q','ct','ot','dir','abiertos','otro','despues','pendInv','wbd','wbdTour','wbdOtro','ventas','vol','canc','vcanc','pe','ab']) o[k] += z[k] || 0;
       for (const [k, v] of Object.entries(z.sala || {})) addObj(o.sala[k] || (o.sala[k] = {}), v);
       for (const k of ['otc','vst','mot','qpre']) addObj(o[k], z[k]);
       if (z.lead != null){ ls += z.lead * z.tours; lw += z.tours } if (z.dur != null){ ds += z.dur * z.tours; dw += z.tours }
@@ -72,10 +72,11 @@
     const sinCerrar = y.abiertos, hasCRM = M.crm !== false;   // sin llegadas del CRM de ese mes no se sabe cuántos abordaste
     const abN = hasCRM ? y.ab : '—', cierre = hasCRM ? pct(y.tours, y.ab) : '—';
     const funnel = `<div class="funl">
-        ${fr('Abordados', abN, hasCRM ? `${sinCerrar} sin cerrar (OPEN/WBD ${esc(s.me)}) + ${y.tours} tours` : 'Falta el CRM de llegadas de ese mes para saber a cuántos abordaste')}
+        ${fr('Abordados', abN, hasCRM ? `${sinCerrar} sin cerrar (OPEN ${esc(s.me)})${y.otro + y.pendInv ? ` + ${y.otro + y.pendInv} con INV después` : ''} + ${y.tours} tours` : 'Falta el CRM de llegadas de ese mes para saber a cuántos abordaste')}
         ${fr('Tours (firmas)', y.tours, `${y.dir} DIR · ${y.tours - y.dir} agendados${y.lead != null ? ` · invitas ${y.lead} día${y.lead===1?'':'s'} antes en promedio` : ''}`)}
         ${fr('Asistieron', A, `${y.q} Q · ${y.ct} CT · ${y.ns} NS${y.ot ? ` · ${y.ot} otros (${esc(Object.entries(y.otc).map(([k,v]) => k + ' ' + v).join(', '))})` : ''}${y.pend ? ` · ${y.pend} pendiente${y.pend===1?'':'s'} (tour hoy o después)` : ''}`)}
         ${fr('Ventas', y.ventas, [y.ventas ? money(y.vol) : '', y.canc ? `${y.canc} cancelada${y.canc===1?'':'s'} (${money(y.vcanc)})` : '', y.pe ? `${y.pe} pendiente${y.pe===1?'':'s'}` : ''].filter(Boolean).join(' · '))}
+        ${hasCRM && y.wbd != null ? fr('Llamadas WBD', y.wbd, `Le llamaste (WBD ${esc(s.me)}) · no cuentan como abordados${y.wbdTour ? ` · ${y.wbdTour} terminaron en tour contigo` : ''}${y.wbdOtro ? ` · ${y.wbdOtro} con INV de otro` : ''}`, 'sub') : ''}
         ${fr('Lo cerró otro', y.otro, `de tus OPEN que después tuvieron INV${y.despues ? ` · ${y.despues} los cerraste tú después` : ''}${y.pendInv ? ` · ${y.pendInv} con tour pendiente` : ''}`, 'sub')}
       </div>`;
     const row = (l, a, b) => `<tr><td>${l}</td><td><b>${a}</b></td><td>${b}</td></tr>`;

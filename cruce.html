@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- GuestyLIVE · Cruce v1.2 -->
+<!-- GuestyLIVE · Cruce v1.3 -->
 <html lang="es-MX">
 <head>
 <meta charset="utf-8">
@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="resumen.js?v=1.41"></script>
+<script src="resumen.js?v=1.42"></script>
 <style>
 :root{
   --bg:#F3F6F6; --surface:#FFFFFF; --sunk:#EDF2F1; --ink:#13201E; --muted:#61716D; --line:#E0E8E6;
@@ -270,7 +270,7 @@ const CORE = (() => {
     const reOpen = new RegExp('\\bOPEN\\s+' + ME + '\\b'), reWbd = new RegExp('\\bWBD\\s*\\d*\\s*' + ME + '\\b');
     const tours = Object.values(db.tours || {}), H = db.hosteo || {}, crm = Object.values(db.crm || {});
     const mine = new Set(tours.map(t => t.folio));
-    const M = {}, get = k => M[k] || (M[k] = {yo:{...blank(), ab:0, abiertos:0, otro:0, despues:0, pendInv:0, ventas:0, vol:0, canc:0, vcanc:0, pe:0, sala:{}, vst:{}, mot:{}, qpre:{}}, resto:blank(), ventasHotel:null});
+    const M = {}, get = k => M[k] || (M[k] = {yo:{...blank(), ab:0, abiertos:0, otro:0, despues:0, pendInv:0, wbd:0, wbdTour:0, wbdOtro:0, ventas:0, vol:0, canc:0, vcanc:0, pe:0, sala:{}, vst:{}, mot:{}, qpre:{}}, resto:blank(), ventasHotel:null});
 
     // Tus tours (dashboard R53): firmas, asistencia, Q/CT, ventas
     for (const t of tours){
@@ -305,9 +305,15 @@ const CORE = (() => {
       if (cand.some(t => H[t.folio])) return null;   // con hosteo y no coincide el apellido: no es tuyo
       return cand.find(t => qCat(t.qout) === qCat(r.qout)) || null;   // sin hosteo: misma fecha y mismo resultado
     }
+    // OPEN Fer = hablaste con él e intentaste invitarlo (abordado). WBD Fer = le llamaste por teléfono (aparte).
     for (const r of crm){
-      const c = norm(r.cmt); if (!reOpen.test(c) && !reWbd.test(c)) continue;
+      const c = norm(r.cmt), op = reOpen.test(c), wb = reWbd.test(c); if (!op && !wb) continue;
       const key = mon(r.in || r.tour); if (!key) continue; const y = get(key).yo;
+      if (wb){
+        y.wbd++;
+        if (r.INV){ const t = r.tour ? myTourFor(r) : null; if (t){ y.wbdTour++; if (!op){ usedFolio.add(t.folio); continue } } else if (!(r.tour && r.tour >= today)) y.wbdOtro++ }
+        if (!op) continue;
+      }
       if (r.INV){
         const t = r.tour ? myTourFor(r) : null;
         if (t){ usedFolio.add(t.folio); y.despues++; continue }   // lo cerraste tú después: ya cuenta como tour
@@ -332,7 +338,7 @@ const CORE = (() => {
       if (!m.yo.sinVenta && !crmMonths.has(k) && !hostMonths.has(k)) continue;
       const y = m.yo;
       for (const v of Object.values(y.sala)) v.vol = Math.round(v.vol);
-      const yo = {...fin(y), abiertos:y.abiertos, otro:y.otro, despues:y.despues, pendInv:y.pendInv, ventas:y.ventas, vol:Math.round(y.vol), canc:y.canc, vcanc:Math.round(y.vcanc), pe:y.pe, sala:y.sala, vst:y.vst, mot:y.mot, qpre:y.qpre};
+      const yo = {...fin(y), abiertos:y.abiertos, otro:y.otro, despues:y.despues, pendInv:y.pendInv, wbd:y.wbd, wbdTour:y.wbdTour, wbdOtro:y.wbdOtro, ventas:y.ventas, vol:Math.round(y.vol), canc:y.canc, vcanc:Math.round(y.vcanc), pe:y.pe, sala:y.sala, vst:y.vst, mot:y.mot, qpre:y.qpre};
       yo.ab = yo.abiertos + yo.otro + yo.pendInv + yo.tours;
       meses[k] = {yo, resto:fin(m.resto), ventasHotel:m.ventasHotel, crm:crmMonths.has(k)};
     }
