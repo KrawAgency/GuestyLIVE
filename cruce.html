@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<!-- GuestyLIVE · Cruce v1.2 -->
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GuestyLIVE · Cruce</title>
+<meta name="theme-color" content="#F3F6F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0C1312" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="resumen.js"></script>
+<style>
+:root{
+  --bg:#F3F6F6; --surface:#FFFFFF; --sunk:#EDF2F1; --ink:#13201E; --muted:#61716D; --line:#E0E8E6;
+  --accent:#0E7C74; --accent-ink:#FFFFFF; --accent-soft:#DCF1EE;
+  --stop:#C64B30; --stop-soft:#FCE8E2; --warn:#A86B12; --warn-soft:#FBF0DA;
+  --ok:#21804D; --ok-soft:#DFF3E7; --own:#5747BF; --own-soft:#ECE9FC;
+  --shadow:0 1px 2px rgba(16,44,40,.05),0 6px 18px rgba(16,44,40,.07);
+  --f-display:'Bricolage Grotesque','Figtree',system-ui,sans-serif;
+  --f-body:'Figtree',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){ :root{
+  --bg:#0C1312; --surface:#151E1C; --sunk:#1C2725; --ink:#E7EFED; --muted:#97A8A4; --line:#26332F;
+  --accent:#4BC9BC; --accent-ink:#04201D; --accent-soft:#143633;
+  --stop:#FF917A; --stop-soft:#3A201A; --warn:#F0BA62; --warn-soft:#33291A;
+  --ok:#72D6A2; --ok-soft:#16301F; --own:#B9AEFF; --own-soft:#27224B;
+  --shadow:0 1px 0 rgba(0,0,0,.35); color-scheme:dark }}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15.5px;line-height:1.45;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;
+  padding:calc(env(safe-area-inset-top,0px) + 14px) 14px calc(env(safe-area-inset-bottom,0px) + 40px)}
+.col{max-width:720px;margin:0 auto;display:grid;gap:14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header h1{font-family:var(--f-display);font-size:24px;font-weight:800;margin:0}
+a{color:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 20px;border-radius:14px;border:0;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:700;font-size:15.5px;text-decoration:none;cursor:pointer}
+.btn.soft{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.btn.danger{background:transparent;color:var(--stop);box-shadow:none;border:1.5px solid var(--line)}
+.btn.sm{min-height:42px;padding:0 16px;font-size:14.5px;border-radius:12px}
+.btn[disabled]{opacity:.5}
+.box{background:var(--surface);border-radius:20px;padding:16px;box-shadow:var(--shadow);display:grid;gap:14px}
+.box h3{margin:0;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.hint{font-size:12.5px;color:var(--muted)}
+.caution{font-size:12.5px;color:var(--warn);background:var(--warn-soft);border-radius:12px;padding:8px 11px;font-weight:600}
+.okmsg{font-size:12.5px;color:var(--ok);background:var(--ok-soft);border-radius:12px;padding:8px 11px;font-weight:600}
+.blactions{display:flex;flex-wrap:wrap;gap:10px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;line-height:1;padding:5px 8px;border-radius:999px;background:var(--sunk);color:var(--muted);white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}
+.chiprow{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chiprow.wrap{flex-wrap:wrap;overflow:visible}
+.dates{display:grid;gap:8px}
+.daterow{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.daterow::-webkit-scrollbar{display:none}
+.dchip{flex:none;display:grid;justify-items:center;gap:1px;min-width:62px;padding:8px 10px;border-radius:14px;border:2px solid transparent;background:var(--sunk);font:inherit;font-weight:700;font-size:13px;line-height:1.15;color:var(--ink)}
+.dchip small{font-weight:500;color:var(--muted);font-size:11.5px}
+.dchip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.dchip[aria-pressed="true"] small{color:var(--accent)}
+.cstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cstat{background:var(--sunk);border-radius:16px;padding:12px 12px 10px;display:grid;gap:3px}
+.cstat b{font-family:var(--f-display);font-size:26px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.cstat span{font-size:12px;color:var(--muted);line-height:1.2}
+.cstat.ok b{color:var(--ok)}
+.sublbl{font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:-6px}
+.funl{display:grid}
+.fr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line)}
+.fr:first-child{border-top:0;padding-top:2px}
+.fr span{font-weight:600}
+.fr b{font-family:var(--f-display);font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;text-align:right}
+.fr small{grid-column:1/-1;color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.fr.sub span{padding-left:14px;font-weight:500;color:var(--muted)}
+.fr.sub b{font-size:17px;color:var(--muted)}
+.htable{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.htable th{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:right;padding:6px 6px}
+.htable th:first-child,.htable td:first-child{text-align:left}
+.htable td{padding:9px 6px;border-top:1px solid var(--line);text-align:right}
+.htable td small{color:var(--muted)}
+.src{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-top:1px solid var(--line)}
+.src:first-of-type{border-top:0}
+.src b{font-weight:700}
+.src small{grid-column:1/-1;color:var(--muted);font-size:12.5px}
+.src em{font-style:normal;font-variant-numeric:tabular-nums;font-weight:700}
+select,input[type=password],input[type=text]{font:inherit;font-size:15px;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;width:100%}
+.pend{display:grid;gap:8px;padding:12px;border-radius:14px;background:var(--warn-soft)}
+.pend b{color:var(--warn)}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:14px;font-weight:600;font-size:14px;max-width:92vw;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="col">
+  <header><h1>Cruce</h1><a class="btn soft sm" href="./">← GuestyLIVE</a></header>
+
+  <section class="box">
+    <h3>1 · Carga reportes</h3>
+    <p class="hint">Puedes cargar varios a la vez y en cualquier orden: llegadas o in-house del CRM, tu dashboard de tours (R53), hosteo y dashboard de todos. La app reconoce cada uno por sus columnas y no cuenta doble si se enciman.</p>
+    <div class="blactions"><label class="btn" for="files">Agregar reportes</label><input id="files" type="file" accept=".xlsx,.xls,.csv" multiple hidden></div>
+    <div id="pending"></div>
+    <div id="sources"></div>
+  </section>
+
+  <div id="preview"></div>
+
+  <section class="box" id="pub">
+    <h3>2 · Publicar</h3>
+    <p class="hint">Al procesar, el resumen ya queda en este dispositivo. Para verlo en tu otro dispositivo, publícalo: se sube <b>resumen.json</b> al repo (solo números, sin nombres) y en 1–2 minutos aparece en GuestyLIVE en cualquier lado.</p>
+    <div id="pubbody"></div>
+  </section>
+
+  <section class="box">
+    <h3>Ajustes</h3>
+    <div class="row2"><span>Tu firma en el CRM (OPEN / WBD)</span><input id="cfgMe" type="text" style="width:110px"></div>
+    <div class="row2"><span>Tu código en dashboards</span><input id="cfgCode" type="text" style="width:110px"></div>
+    <div class="blactions"><button class="btn danger sm" type="button" id="wipe">Borrar reportes cargados</button></div>
+    <p class="hint">Borrar solo quita los reportes guardados aquí para el cruce; no toca tu lista del día ni el resumen publicado.</p>
+  </section>
+</div>
+<div id="toast" role="status"></div>
+
+<script id="core">
+/* ================= Núcleo del cruce (sin pantalla: se puede probar aparte) ================= */
+const CORE = (() => {
+  const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().trim();
+  const pad = n => String(n).padStart(2,'0');
+  // Todos estos reportes vienen día/mes/año
+  function toISO(v){
+    if (v instanceof Date && !isNaN(v)) return `${v.getFullYear()}-${pad(v.getMonth()+1)}-${pad(v.getDate())}`;
+    if (typeof v === 'number' && v > 20000 && v < 80000){ const d = new Date(Math.round((v - 25569) * 864e5)); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}` }
+    const s = String(v ?? '').trim();
+    let m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/); if (m) return `${m[3].length===2 ? '20'+m[3] : m[3]}-${pad(m[2])}-${pad(m[1])}`;
+    m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    return '';
+  }
+  const mon = iso => iso ? iso.slice(0,7) : '';
+  const days = (a, b) => Math.round((Date.UTC(...b.split('-').map((x,i) => i===1 ? x-1 : +x)) - Date.UTC(...a.split('-').map((x,i) => i===1 ? x-1 : +x))) / 864e5);
+  // "10:45 a. m." → minutos del día
+  function mins(v){
+    if (v instanceof Date) return v.getHours()*60 + v.getMinutes();
+    if (typeof v === 'number' && v >= 0 && v < 1) return Math.round(v * 1440);
+    const m = String(v ?? '').toLowerCase().match(/(\d{1,2}):(\d{2})\s*([ap])?/); if (!m) return null;
+    let h = +m[1]; if (m[3] === 'p' && h < 12) h += 12; if (m[3] === 'a' && h === 12) h = 0;
+    return h*60 + +m[2];
+  }
+  const truthy = v => v === true || norm(v) === 'TRUE';
+  const contractOK = v => { const s = norm(v); return !!s && !/^(0|NO|N\/A|NA|-+|FALSE)$/.test(s) };
+  // Q.OUT agrupado: QA/QB/QG/Q = Q · CT/CTG = CT · NS · lo demás se muestra con su código
+  function qCat(c){ c = norm(c); if (!c) return ''; if (c === 'NS') return 'NS'; if (/^CT/.test(c)) return 'CT'; if (/^Q[A-Z]?$/.test(c)) return 'Q'; return 'OT' }
+
+  /* ---- Reconocer el reporte por sus columnas ---- */
+  function detect(aoa){
+    for (let i = 0; i < Math.min(aoa.length, 15); i++){
+      const h = (aoa[i] || []).map(norm);
+      if (h.includes('NAME') && h.includes('ROOM')) return {kind:'crm', hi:i};
+      if (h.includes('EMPLOYEE') && h.includes('BO')) return {kind:'dash', hi:i};
+      if (h.includes('FOLIO NO') && h.includes('LAST NAME')) return {kind:'hosteo', hi:i};
+      if (h.includes('FOLIO NO') && h.includes('TOUR DATE') && h.includes('Q OUT')) return {kind:'tours', hi:i};
+    }
+    return null;
+  }
+  function cols(aoa, hi){ const h = aoa[hi].map(norm); return name => h.indexOf(name) }
+
+  function parseCRM(aoa, hi){
+    const c = cols(aoa, hi), I = {name:c('NAME'), room:c('ROOM'), in:c('IN'), out:c('OUT'), agency:c('AGENCY'), resv:c('RESV NO.'), inv:c('INV'), sh:c('SH'), tour:c('TOUR DATE'), contract:c('CONTRACT'), qpre:c('Q.PRE'), qout:c('Q.OUT'), cmt:c('COMMENTS')};
+    const g = (r, k) => I[k] < 0 ? '' : r[I[k]];
+    const out = [];
+    for (const r of aoa.slice(hi+1)){
+      if (!r) continue; const name = String(g(r,'name') ?? '').trim(), room = String(g(r,'room') ?? '').trim();
+      if (!name) continue;
+      const resv = String(g(r,'resv') ?? '').trim();
+      out.push({k: norm(resv || room) + '|' + norm(name), name, room, in: toISO(g(r,'in')), out: toISO(g(r,'out')), agency: String(g(r,'agency') ?? '').trim(), resv,
+        INV: truthy(g(r,'inv')), SH: truthy(g(r,'sh')), tour: toISO(g(r,'tour')), contract: contractOK(g(r,'contract')) ? String(g(r,'contract')).trim() : '',
+        qpre: norm(g(r,'qpre')), qout: norm(g(r,'qout')), cmt: String(g(r,'cmt') ?? '').trim()});
+    }
+    return out;
+  }
+  function parseTours(aoa, hi){
+    const c = cols(aoa, hi), I = {room:c('SALES ROOM'), loc:c('LOCATION'), folio:c('FOLIO NO'), tour:c('TOUR DATE'), qin:c('Q IN'), qout:c('Q OUT'), contract:c('CONTRACT'), cdate:c('CONTRACT DATE'), memb:c('MEMBERSHIP'), type:c('TYPE'), vol:c('VOLUME'), status:c('STATUS')};
+    const g = (r, k) => I[k] < 0 ? '' : r[I[k]];
+    const out = [];
+    for (const r of aoa.slice(hi+1)){
+      if (!r) continue; const folio = String(g(r,'folio') ?? '').trim().replace(/^0+/, '');
+      if (!folio || folio === '0') continue;
+      out.push({folio, sroom: String(g(r,'room') ?? '').trim(), loc: norm(g(r,'loc')), tour: toISO(g(r,'tour')), qin: norm(g(r,'qin')), qout: norm(g(r,'qout')),
+        contract: contractOK(g(r,'contract')) ? String(g(r,'contract')).trim() : '', cdate: toISO(g(r,'cdate')), vol: +g(r,'vol') || 0, status: norm(g(r,'status'))});
+    }
+    return out;
+  }
+  function parseHosteo(aoa, hi){
+    const c = cols(aoa, hi), I = {folio:c('FOLIO NO'), loc:c('LOCATION'), first:c('FIRST NAME'), last:c('LAST NAME'), issued:c('ISSUED DATE'), sin:c('STATUS IN'), sout:c('STATUS OUT'), arr:c('ARRIVAL DATE'), pres:c('PRESENTATION'), cout:c('CHECK OUT')};
+    const g = (r, k) => I[k] < 0 ? '' : r[I[k]];
+    const out = [];
+    for (const r of aoa.slice(hi+1)){
+      if (!r) continue; const folio = String(g(r,'folio') ?? '').trim().replace(/^0+/, '');
+      if (!folio || folio === '0') continue;
+      const p = mins(g(r,'pres')), o = mins(g(r,'cout'));
+      out.push({folio, loc: norm(g(r,'loc')), first: norm(g(r,'first')), last: norm(g(r,'last')), issued: toISO(g(r,'issued')), arr: toISO(g(r,'arr')),
+        sout: norm(g(r,'sout')) || norm(g(r,'sin')), dur: p != null && o != null && o > p ? o - p : null});
+    }
+    return out;
+  }
+  function parseDash(aoa, hi){
+    const c = cols(aoa, hi), n = k => r => +r[c(k)] || 0;
+    const out = [];
+    for (const r of aoa.slice(hi+1)){
+      if (!r) continue; const emp = String(r[c('EMPLOYEE')] ?? '').trim(); if (!emp || emp === '0') continue;
+      out.push({emp, code: norm(emp.split('-')[0]), bo:n('BO')(r), ns:n('NS')(r), q:n('Q')(r), ct:n('CT')(r), dir:n('DIR')(r), s:n('S.PR')(r), v:n('V.PR')(r), vca:n('V.CA')(r), sca:n('S.CA')(r), g:n('GIFTS #')(r), g$:n('GIFTS $')(r)});
+    }
+    return out;
+  }
+  function parse(aoa){
+    const d = detect(aoa); if (!d) return null;
+    const f = {crm:parseCRM, tours:parseTours, hosteo:parseHosteo, dash:parseDash}[d.kind];
+    return {kind: d.kind, rows: f(aoa, d.hi)};
+  }
+
+  /* ---- Guardar sin duplicar ---- */
+  // CRM: la misma reserva puede venir en llegadas, in-house y en varias filas: se juntan
+  function mergeCRM(map, rows){
+    let add = 0;
+    for (const r of rows){
+      const o = map[r.k];
+      if (!o){ map[r.k] = r; add++; continue }
+      o.INV = o.INV || r.INV; o.SH = o.SH || r.SH;
+      if (r.contract) o.contract = r.contract;
+      if (r.tour && !o.tour) o.tour = r.tour;
+      if (r.qout && (!o.qout || o.qout === 'NS' || o.qout === 'NA')) o.qout = r.qout;
+      if (r.qpre) o.qpre = r.qpre;
+      if (r.cmt && r.cmt.length >= o.cmt.length) o.cmt = r.cmt;
+      for (const k of ['in','out','room','agency']) if (!o[k] && r[k]) o[k] = r[k];
+    }
+    return add;
+  }
+  // Tours y hosteo: el folio manda; lo más nuevo reemplaza
+  function mergeBy(map, rows){ let add = 0; for (const r of rows){ if (!map[r.folio]) add++; map[r.folio] = r } return add }
+
+  /* ---- Cálculo del resumen ---- */
+  const TAGS = [['PRE',/\bPRE\b/],['GRPNC',/GRPNC/],['GRP',/(?:\b|AF)GRP\b/],['LB',/\bLB\b/],['CR',/\bCR\b/],['TA',/\bTA\b/],['UA',/\bUA\b/],['SGLM',/\bSGLM\b/],['HBH',/\bHBH\b/],['Estancia corta',/\b[12]N\b/],['Novios/boda',/NOVIOS|BODA|WEDDING/],['No interés',/NO\s*INT|NOT\s*INT/],['Socio',/\bSOCIO|MEMBER\b/]];
+  const blank = () => ({tours:0, pend:0, ns:0, q:0, ct:0, ot:0, otc:{}, dir:0, leadS:0, leadN:0, durS:0, durN:0});
+  // Status de venta: CA/CB cancelada · NU nula (no terminó de comprar) · C5 cancelada en los 5 días de gracia · PE pendiente · lo demás es venta
+  const CANCEL = new Set(['CA','CB','NU','C5']), PENDING = new Set(['PE']);
+  function addTour(acc, t, h, today){
+    acc.tours++;
+    if (h && h.issued && h.arr){ if (h.issued === h.arr) acc.dir++; const d = days(h.issued, h.arr); if (d >= 0 && d < 60){ acc.leadS += d; acc.leadN++ } }
+    if (t.tour >= today){ acc.pend++; return }
+    const c = qCat(t.qout);
+    if (c === 'NS') acc.ns++; else if (c === 'Q') acc.q++; else if (c === 'CT') acc.ct++; else { acc.ot++; const k = t.qout || '¿?'; acc.otc[k] = (acc.otc[k] || 0) + 1 }
+    if (h && h.dur && c !== 'NS' && h.dur < 600){ acc.durS += h.dur; acc.durN++ }
+  }
+  const fin = a => { const o = {tours:a.tours, pend:a.pend, ns:a.ns, q:a.q, ct:a.ct, ot:a.ot, otc:a.otc, dir:a.dir,
+    lead: a.leadN ? +(a.leadS / a.leadN).toFixed(1) : null, dur: a.durN ? Math.round(a.durS / a.durN) : null}; return o };
+
+  function compute(db, opt){
+    const ME = norm(opt.me || 'FER'), CODE = norm(opt.code || 'R53'), today = opt.today;
+    const reOpen = new RegExp('\\bOPEN\\s+' + ME + '\\b'), reWbd = new RegExp('\\bWBD\\s*\\d*\\s*' + ME + '\\b');
+    const tours = Object.values(db.tours || {}), H = db.hosteo || {}, crm = Object.values(db.crm || {});
+    const mine = new Set(tours.map(t => t.folio));
+    const M = {}, get = k => M[k] || (M[k] = {yo:{...blank(), ab:0, abiertos:0, otro:0, despues:0, pendInv:0, ventas:0, vol:0, canc:0, vcanc:0, pe:0, sala:{}, vst:{}, mot:{}, qpre:{}}, resto:blank(), ventasHotel:null});
+
+    // Tus tours (dashboard R53): firmas, asistencia, Q/CT, ventas
+    for (const t of tours){
+      if (!t.tour) continue; const m = get(mon(t.tour)), h = H[t.folio];
+      addTour(m.yo, t, h, today);
+      // Sala de ventas: las 2 primeras letras (SM1, SMX, SM2 → SM)
+      const sk = (t.sroom || '').slice(0,2) || '¿?', sa = m.yo.sala[sk] || (m.yo.sala[sk] = {t:0, a:0, q:0, ct:0, v:0, vol:0});
+      sa.t++; if (t.tour < today){ const c = qCat(t.qout); if (c && c !== 'NS'){ sa.a++; if (c === 'Q') sa.q++; if (c === 'CT') sa.ct++ } }
+      if (t.contract){
+        if (t.status) m.yo.vst[t.status] = (m.yo.vst[t.status] || 0) + 1;
+        if (CANCEL.has(t.status)){ m.yo.canc++; m.yo.vcanc += t.vol }
+        else if (PENDING.has(t.status)) m.yo.pe++;
+        else { m.yo.ventas++; m.yo.vol += t.vol; sa.v++; sa.vol += t.vol }
+      }
+      else m.yo.sinVenta = (m.yo.sinVenta || 0) + 1;
+    }
+    // Resto del hotel (hosteo sin tus folios), solo en tu(s) locación(es): el hosteo trae otras salas (DRS, DRW, DRI…)
+    const myLoc = new Set(tours.map(t => t.loc).filter(Boolean));
+    for (const h of Object.values(H)){
+      if (!h.arr || mine.has(h.folio) || (myLoc.size && !myLoc.has(h.loc))) continue;
+      addTour(get(mon(h.arr)).resto, {tour:h.arr, qout:h.sout}, h, today);
+    }
+    // Tus OPEN / WBD del CRM: intentaste y no cerraste… salvo que después tenga INV
+    const byTourDate = {};
+    for (const t of tours){ (byTourDate[t.tour] = byTourDate[t.tour] || []).push(t) }
+    const usedFolio = new Set();
+    function myTourFor(r){
+      const cand = (byTourDate[r.tour] || []).filter(t => !usedFolio.has(t.folio)); if (!cand.length) return null;
+      const toks = norm(r.name).split(/[\s\-]+/);
+      const byName = cand.find(t => { const h = H[t.folio]; return h && h.last && h.last.split(/[\s\-]+/).some(w => w.length > 1 && toks.includes(w)) });
+      if (byName) return byName;
+      if (cand.some(t => H[t.folio])) return null;   // con hosteo y no coincide el apellido: no es tuyo
+      return cand.find(t => qCat(t.qout) === qCat(r.qout)) || null;   // sin hosteo: misma fecha y mismo resultado
+    }
+    for (const r of crm){
+      const c = norm(r.cmt); if (!reOpen.test(c) && !reWbd.test(c)) continue;
+      const key = mon(r.in || r.tour); if (!key) continue; const y = get(key).yo;
+      if (r.INV){
+        const t = r.tour ? myTourFor(r) : null;
+        if (t){ usedFolio.add(t.folio); y.despues++; continue }   // lo cerraste tú después: ya cuenta como tour
+        if (r.tour && r.tour >= today) y.pendInv++; else y.otro++;
+      } else y.abiertos++;
+      for (const [l, re] of TAGS) if (re.test(c)) y.mot[l] = (y.mot[l] || 0) + 1;
+      y.qpre[r.qpre || ''] = (y.qpre[r.qpre || ''] || 0) + 1;
+    }
+    // Ventas del hotel por mes (CRM): un contrato cuenta una vez
+    const seen = new Set();
+    for (const r of crm){ if (!r.contract || seen.has(r.contract)) continue; seen.add(r.contract); const k = mon(r.tour || r.in); if (!k) continue; const m = get(k); m.ventasHotel = (m.ventasHotel || 0) + 1 }
+
+    // Meses con llegadas del CRM completas: solo ahí se sabe a cuántos abordaste.
+    // Un in-house trae colas del mes anterior; esas no cuentan como mes cubierto (menos de 30% del mes más lleno).
+    const perMon = {}; for (const r of crm){ const k = mon(r.in); if (k) perMon[k] = (perMon[k] || 0) + 1 }
+    const top = Math.max(0, ...Object.values(perMon)), crmMonths = new Set(Object.keys(perMon).filter(k => perMon[k] >= top * 0.3));
+    // El dashboard anual trae ventas de años anteriores pero no sus tours: un mes que solo tiene ventas
+    // (sin tours sin venta) y que no cubre el CRM ni el hosteo no es un mes completo; se deja fuera.
+    const hostMonths = new Set(Object.values(H).map(h => mon(h.arr)).filter(Boolean));
+    const meses = {};
+    for (const [k, m] of Object.entries(M)){
+      if (!m.yo.sinVenta && !crmMonths.has(k) && !hostMonths.has(k)) continue;
+      const y = m.yo;
+      for (const v of Object.values(y.sala)) v.vol = Math.round(v.vol);
+      const yo = {...fin(y), abiertos:y.abiertos, otro:y.otro, despues:y.despues, pendInv:y.pendInv, ventas:y.ventas, vol:Math.round(y.vol), canc:y.canc, vcanc:Math.round(y.vcanc), pe:y.pe, sala:y.sala, vst:y.vst, mot:y.mot, qpre:y.qpre};
+      yo.ab = yo.abiertos + yo.otro + yo.pendInv + yo.tours;
+      meses[k] = {yo, resto:fin(m.resto), ventasHotel:m.ventasHotel, crm:crmMonths.has(k)};
+    }
+    // Dashboard de todos: tú contra el resto, por periodo
+    const dash = {};
+    for (const [per, rows] of Object.entries(db.dash || {})){
+      const reps = rows.filter(r => r.bo > 0 && !/\bSALES\b|\bVACATION\b/.test(norm(r.emp)));
+      const yo = reps.find(r => r.code === CODE) || rows.find(r => r.code === CODE);
+      const rest = reps.filter(r => r !== yo), sum = k => rest.reduce((a, r) => a + r[k], 0);
+      const R = {n:rest.length}; for (const k of ['bo','ns','q','ct','dir','s','v','vca','g','g$']) R[k] = Math.round(sum(k) * 100) / 100;
+      const rank = yo ? [...reps].sort((a,b) => b.bo - a.bo).indexOf(yo) + 1 : null;
+      dash[per] = {n:reps.length, resto:R, yo: yo ? {bo:yo.bo, ns:yo.ns, q:yo.q, ct:yo.ct, dir:yo.dir, s:yo.s, v:yo.v, vca:yo.vca, g:yo.g, g$:yo.g$, rank} : null};
+    }
+    const rng = arr => { const a = arr.filter(Boolean).sort(); return a.length ? [a[0], a[a.length-1]] : null };
+    return {v:1, gen:Date.now(), hoy:today, me:opt.me || 'Fer', code:opt.code || 'R53', locs:[...myLoc], meses, dash,
+      fuentes:{crm:crm.length, tours:tours.length, hosteo:Object.keys(H).length, dash:Object.keys(db.dash || {}),
+        rango:{crm:rng(crm.map(r => r.in)), tours:rng(tours.map(t => t.tour)), hosteo:rng(Object.values(H).map(h => h.arr))}}};
+  }
+  // Periodo de un dashboard: se adivina por el nombre del archivo y tú lo confirmas
+  const MN = {ENE:1,ENERO:1,FEB:2,FEBRERO:2,MAR:3,MARZO:3,ABR:4,ABRIL:4,MAY:5,MAYO:5,JUN:6,JUNIO:6,JUL:7,JULIO:7,AGO:8,AGOSTO:8,SEP:9,SEPT:9,SEPTIEMBRE:9,OCT:10,OCTUBRE:10,NOV:11,NOVIEMBRE:11,DIC:12,DICIEMBRE:12};
+  function guessPeriod(fname, today){
+    const s = norm(fname), y = (s.match(/20\d\d/) || [today.slice(0,4)])[0];
+    if (/ANUAL|YEAR|ANO\b/.test(s)) return y;
+    for (const w of s.split(/[^A-Z]+/)) if (MN[w]) return `${y}-${pad(MN[w])}`;
+    if (/MENSUAL|MES\b|MONTH/.test(s)) return today.slice(0,7);   // "mensual" sin mes: el mes en curso
+    return y;
+  }
+  return {norm, toISO, qCat, detect, parse, mergeCRM, mergeBy, compute, guessPeriod};
+})();
+if (typeof module !== 'undefined') module.exports = CORE;
+</script>
+
+<script>
+/* ================= Pantalla ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+let toastT; function toast(t){ const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 3600) }
+const ls = {get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } }, set(k,v){ try{ localStorage.setItem(k,v) }catch(e){} }};
+const CFG_KEY = 'guestylive_cruce_cfg', TOKEN_KEY = 'guestylive_gh_token';
+const REPO = 'KrawAgency/GuestyLIVE', FILE = 'resumen.json';
+let CFG = {me:'Fer', code:'R53'}; try{ Object.assign(CFG, JSON.parse(ls.get(CFG_KEY) || '{}')) }catch(e){}
+
+/* Bodega propia (IndexedDB): los reportes no se mezclan con tu lista del día */
+const IDB = {
+  db:null,
+  open(){ return new Promise((res, rej) => { if (this.db) return res(this.db);
+    const rq = indexedDB.open('guestylive-cruce', 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+    rq.onsuccess = () => { this.db = rq.result; res(this.db) }; rq.onerror = () => rej(rq.error) }) },
+  async run(mode, fn){ const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('kv', mode), rq = fn(t.objectStore('kv')); t.oncomplete = () => res(rq && rq.result); t.onerror = () => rej(t.error) }) },
+  get(k){ return this.run('readonly', s => s.get(k)) }, set(k, v){ return this.run('readwrite', s => s.put(v, k)) }, clear(){ return this.run('readwrite', s => s.clear()) }
+};
+let DB = {crm:{}, tours:{}, hosteo:{}, dash:{}, files:[]};
+const PENDING = [];   // dashboards esperando que digas de qué periodo son
+let SUM = null, SEL = null;
+
+async function boot(){
+  try{ const d = await IDB.get('db'); if (d) DB = Object.assign(DB, d) }catch(e){ toast('Este navegador no deja guardar los reportes del cruce.') }
+  $('#cfgMe').value = CFG.me; $('#cfgCode').value = CFG.code;
+  SUM = GLResumen.local();
+  paintSources(); paintPreview(); paintPub();
+}
+const KIND = {crm:'CRM (llegadas / in-house)', tours:'Tus tours (dashboard ' + CFG.code + ')', hosteo:'Hosteo', dash:'Dashboard de todos'};
+
+async function addFiles(list){
+  if (typeof XLSX === 'undefined'){ toast('No se pudo cargar el lector de Excel. Revisa tu conexión.'); return }
+  const skip = []; let n = 0;
+  for (const f of list){
+    try{
+      toast(`Leyendo ${f.name}…`); await new Promise(r => setTimeout(r, 30));   // los anuales grandes tardan unos segundos
+      const wb = XLSX.read(await f.arrayBuffer(), {type:'array', cellDates:true, raw:true});
+      const aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:'', raw:true});
+      const p = CORE.parse(aoa); if (!p){ skip.push(f.name); continue }
+      if (p.kind === 'dash'){ PENDING.push({name:f.name, rows:p.rows, per:CORE.guessPeriod(f.name, dayKey())}); continue }
+      const add = p.kind === 'crm' ? CORE.mergeCRM(DB.crm, p.rows) : CORE.mergeBy(DB[p.kind], p.rows);
+      DB.files = DB.files.filter(x => x.name !== f.name).concat({name:f.name, kind:p.kind, n:p.rows.length, add, at:Date.now()});
+      n++;
+    }catch(e){ skip.push(f.name) }
+  }
+  if (n){ await persist(); process() }
+  paintPending(); paintSources();
+  if (skip.length) toast('No reconocí: ' + skip.join(', '));
+}
+async function persist(){ try{ await IDB.set('db', DB) }catch(e){ toast('No pude guardar los reportes en este dispositivo.') } }
+
+function paintPending(){
+  const mk = (k, sel) => `<option value="${k}" ${k===sel?'selected':''}>${esc(GLResumen.mLabel(k, true))}</option>`;
+  const y = dayKey().slice(0,4), opts = per => [y, ...Array.from({length:12}, (_,i) => `${y}-${pad(12-i)}`), String(+y-1)].map(k => mk(k, per)).join('');
+  $('#pending').innerHTML = PENDING.map((p, i) => `<div class="pend"><div><b>${esc(p.name)}</b><div class="hint">Dashboard de todos · ${p.rows.length} vendedores. No trae la fecha adentro: ¿de qué periodo es?</div></div>
+    <div class="row2"><select data-per="${i}">${opts(p.per)}</select><button class="btn sm" type="button" data-perok="${i}">Guardar</button></div></div>`).join('');
+}
+function paintSources(){
+  const f = DB.fuentes || {};
+  const cnt = {crm:Object.keys(DB.crm).length, tours:Object.keys(DB.tours).length, hosteo:Object.keys(DB.hosteo).length, dash:Object.keys(DB.dash).length};
+  const last = k => DB.files.filter(x => x.kind === k).map(x => x.name);
+  const r = SUM && SUM.fuentes && SUM.fuentes.rango || {};
+  const rg = a => a ? `${a[0].split('-').reverse().join('/')} – ${a[1].split('-').reverse().join('/')}` : '';
+  const line = (k, n, unit, rango) => `<div class="src"><b>${KIND[k]}</b><em>${n} ${unit}</em><small>${n ? (rango ? rango + ' · ' : '') + esc(last(k).slice(-3).join(', ')) : 'Sin cargar'}</small></div>`;
+  $('#sources').innerHTML = (cnt.crm + cnt.tours + cnt.hosteo + cnt.dash) ? `<div>
+      ${line('crm', cnt.crm, 'huéspedes', rg(r.crm))}
+      ${line('tours', cnt.tours, 'tours', rg(r.tours))}
+      ${line('hosteo', cnt.hosteo, 'tours del hotel', rg(r.hosteo))}
+      <div class="src"><b>${KIND.dash}</b><em>${cnt.dash} periodo${cnt.dash===1?'':'s'}</em><small>${cnt.dash ? Object.keys(DB.dash).sort().map(k => esc(GLResumen.mLabel(k, true))).join(' · ') : 'Sin cargar'}</small></div>
+    </div>` : '';
+}
+function process(){
+  SUM = CORE.compute(DB, {me:CFG.me, code:CFG.code, today:dayKey()});
+  GLResumen.save(SUM); SEL = null;
+  paintPreview(); paintSources(); paintPub();
+  const n = SUM.meses ? Object.keys(SUM.meses).length : 0;
+  toast(n ? `Listo: ${n} mes${n===1?'':'es'} calculado${n===1?'':'s'}. Ya se ve en GuestyLIVE de este dispositivo.` : 'Cargado. Falta tu dashboard de tours para calcular.');
+}
+function paintPreview(){ $('#preview').innerHTML = SUM ? GLResumen.html(SUM, SEL, {link:false}) : '' }
+
+function paintPub(){
+  const tk = ls.get(TOKEN_KEY);
+  const pubAt = ls.get('guestylive_resumen_pub');
+  $('#pubbody').innerHTML = tk ? `<div class="blactions"><button class="btn" type="button" id="doPub" ${SUM ? '' : 'disabled'}>Publicar resumen</button><button class="btn soft sm" type="button" id="tkDel">Quitar token</button></div>
+      ${pubAt ? `<div class="okmsg">Última publicación: ${esc(new Date(+pubAt).toLocaleString('es-MX', {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}))}</div>` : ''}`
+    : `<p class="hint">Necesitas un token de GitHub, una sola vez por dispositivo. En GitHub: <b>Settings → Developer settings → Fine-grained tokens → Generate new token</b>. Owner: KrawAgency · Repository: solo GuestyLIVE · Permissions: <b>Contents: Read and write</b>. Cópialo y pégalo aquí:</p>
+      <div class="row2"><input id="tk" type="password" placeholder="github_pat_…" autocomplete="off"><button class="btn sm" type="button" id="tkSave">Guardar</button></div>`;
+}
+const b64 = s => btoa(unescape(encodeURIComponent(s)));
+async function publish(){
+  const tk = ls.get(TOKEN_KEY); if (!tk || !SUM) return;
+  const btn = $('#doPub'); btn.disabled = true; btn.textContent = 'Publicando…';
+  const H = {Authorization:'Bearer ' + tk, Accept:'application/vnd.github+json'};
+  try{
+    const url = `https://api.github.com/repos/${REPO}/contents/${FILE}`;
+    let sha; const g = await fetch(url + '?t=' + Date.now(), {headers:H, cache:'no-store'});
+    if (g.ok) sha = (await g.json()).sha; else if (g.status !== 404) throw new Error(g.status === 401 ? 'El token no sirve o ya venció.' : 'GitHub respondió ' + g.status);
+    const body = {message:`Resumen del cruce · ${new Date().toLocaleString('es-MX')}`, content:b64(JSON.stringify(SUM)), ...(sha ? {sha} : {})};
+    const p = await fetch(url, {method:'PUT', headers:{...H, 'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    if (!p.ok) throw new Error(p.status === 403 || p.status === 404 ? 'El token no tiene permiso de escribir en GuestyLIVE.' : 'GitHub respondió ' + p.status);
+    ls.set('guestylive_resumen_pub', String(Date.now())); toast('Publicado. En 1–2 minutos se ve en tus otros dispositivos.');
+  }catch(e){ toast(e.message || 'No pude publicar.') }
+  paintPub();
+}
+
+$('#files').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = '' });
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.resm){ SEL = t.dataset.resm; paintPreview(); return }
+  if (t.dataset.perok != null){
+    const i = +t.dataset.perok, p = PENDING[i], per = document.querySelector(`[data-per="${i}"]`).value;
+    DB.dash[per] = p.rows; DB.files = DB.files.filter(x => x.name !== p.name).concat({name:p.name, kind:'dash', n:p.rows.length, per, at:Date.now()});
+    PENDING.splice(i, 1); await persist(); paintPending(); process(); return;
+  }
+  if (t.id === 'tkSave'){ const v = $('#tk').value.trim(); if (!v) return; ls.set(TOKEN_KEY, v); paintPub(); toast('Token guardado en este dispositivo.'); return }
+  if (t.id === 'tkDel'){ try{ localStorage.removeItem(TOKEN_KEY) }catch(e){} paintPub(); return }
+  if (t.id === 'doPub'){ publish(); return }
+  if (t.id === 'wipe'){
+    if (!t.classList.contains('armed')){ t.classList.add('armed'); t.textContent = 'Toca otra vez para borrar'; setTimeout(() => { t.classList.remove('armed'); t.textContent = 'Borrar reportes cargados' }, 3000); return }
+    DB = {crm:{}, tours:{}, hosteo:{}, dash:{}, files:[]}; await IDB.clear(); paintSources(); toast('Reportes borrados. El resumen se queda hasta que vuelvas a procesar.');
+    t.classList.remove('armed'); t.textContent = 'Borrar reportes cargados'; return;
+  }
+});
+for (const [id, k] of [['#cfgMe','me'],['#cfgCode','code']]) $(id).addEventListener('change', e => {
+  CFG[k] = e.target.value.trim() || (k === 'me' ? 'Fer' : 'R53'); ls.set(CFG_KEY, JSON.stringify(CFG)); KIND.tours = 'Tus tours (dashboard ' + CFG.code + ')';
+  if (Object.keys(DB.tours).length || Object.keys(DB.crm).length) process();
+});
+boot();
+</script>
+</body>
+</html>

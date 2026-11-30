@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- GuestyLIVE · v1.37 -->
+<!-- GuestyLIVE · v1.39 -->
 <html lang="es-MX">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GuestyLIVE v1.37</title>
+<title>GuestyLIVE v1.39</title>
 <meta name="theme-color" content="#F3F6F6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0C1312" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
@@ -19,6 +19,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="resumen.js"></script>
 <style>
 /* Layout: app de una mano — saludo arriba, buscador fijo, lista de "llaveros" de habitación; la ficha sube como hoja desde abajo */
 :root{
@@ -481,7 +482,7 @@ function fitUI(){
 fitUI(); addEventListener('resize', () => { if (fitUI() && typeof fitWrap === 'function') fitWrap() });
 
 /* ============ CONFIGURACIÓN (edítala aquí) ============ */
-const APP_VERSION = '1.37';   // súbela en cada cambio
+const APP_VERSION = '1.39';   // súbela en cada cambio
 const CFG = {
   QPRE: { NQ:['No califica','stop'], NC:['No contactado','warn'], CO:['Contactado','acc'], Q:['Calificado','ok'], CT:['CT','own'] },
   QOUT: { NS:['No show','stop'], Q:['Calificó','ok'], QA:['Calificó A','ok'], QB:['Calificó B','ok'], CT:['CT','own'], CTG:['CTG','own'], NQ:['No calificó','stop'] },
@@ -1570,48 +1571,57 @@ function actSnapshot(fresh){
 /* Cruce: busca en un export o reporte del CRM a los huéspedes que abordaste y lee INV, SH, Q.OUT y CONTRACT */
 const contractOK = v => { const s = norm(v); return !!s && !/^(0|NO|N\/A|NA|-+|FALSE)$/.test(s) };
 function actReconcile(list){
-  const by = new Map(); for (const r of list) by.set(guestKey(r), r);
+  // Un huésped puede venir repetido en el reporte (misma reserva, varias filas): se juntan todas
+  const by = new Map(); for (const r of list){ const k = guestKey(r); if (!by.has(k)) by.set(k, []); by.get(k).push(r) }
   let n = 0;
   for (const x of Object.values(ACT.recs)){
-    const r = by.get(x.h); if (!r) continue;
+    const rs = by.get(x.h); if (!rs) continue;
     const o = x.out, before = JSON.stringify(o);
-    if (r.INV) o.INV = true;
-    if (r.SH) o.SH = true;
-    if (r.qout) o.qout = r.qout;
-    if (contractOK(r.contract)) o.contract = String(r.contract).trim();
+    let q = '';
+    for (const r of rs){
+      if (r.INV) o.INV = true;
+      if (r.SH) o.SH = true;
+      if (r.qout && (!q || q === 'NS' || q === 'NA')) q = r.qout;   // si una fila dice NS y otra Q, gana Q
+      if (contractOK(r.contract)) o.contract = String(r.contract).trim();
+    }
+    if (q) o.qout = q;
     if (JSON.stringify(o) !== before){ o.at = Date.now(); n++ }
   }
   return n;
 }
 // Del reporte: los que tienen "OPEN Fer" en comentarios son tuyos aunque no los hayas registrado en la app.
-// Se agregan como abordados (día = su llegada, porque el reporte no dice cuándo los abordaste) y su INV cuenta como tuyo.
-const myOpen = r => { const m = norm(r.cmt).match(/\bOPEN\s+([A-Z]+)/); return !!m && m[1] === norm(CFG.ME) };
+// Se agregan como abordados (día = su llegada, porque el reporte no dice cuándo los abordaste).
+// Su INV NO se da por tuyo: OPEN quiere decir que no lo cerraste; si después tiene INV pudo cerrarlo otro. Tus firmas reales salen del cruce (dashboard R53).
+const myOpen = r => { const c = norm(r.cmt), me = norm(CFG.ME), m = c.match(/\bOPEN\s+([A-Z]+)/); return (!!m && m[1] === me) || myWBD(r) };
+// "WBD 14 FER", "WBD5 FER": llamada tuya anotada en el CRM (así la escribe la app)
+const myWBD = r => new RegExp('\\bWBD\\s*\\d*\\s*' + norm(CFG.ME) + '\\b').test(norm(r.cmt));
 function actImportMine(list){
   let add = 0, claim = 0;
   for (const r of list){
     if (!myOpen(r) || !r.in) continue;
     const h = guestKey(r); let x = ACT.recs[h];
     if (!x){
-      x = ACT.recs[h] = {h, day:r.in, at:isoDate(r.in).getTime(), orig:[], steps:{}, out:{}, auto:true, anon:false, rep:true, room:r.room, name:r.name, gid:r.id};
+      x = ACT.recs[h] = {h, day:r.in, at:isoDate(r.in).getTime(), orig: myWBD(r) ? ['WBD'] : [], steps:{}, out:{}, auto:true, anon:false, rep:true, room:r.room, name:r.name, gid:r.id};
       if (r.qpre === 'NQ') x.steps.NQ = {at:x.at, why:suggestWhy(r)};
       add++;
     }
-    if (r.INV && !x.steps.INV && x.claim !== true && x.claim !== false){ x.claim = true; claim++ }
   }
   return {add, claim};
 }
 async function reportLoad(fileList){
   if (typeof XLSX === 'undefined'){ toast('No se pudo cargar el lector de Excel. Revisa tu conexión.'); return }
-  let all = [];
-  try{
-    for (const f of fileList){
+  let all = []; const skip = [];
+  for (const f of fileList){
+    try{
       const wb = XLSX.read(await f.arrayBuffer(), {type:'array', cellDates:true, raw:true});
       all = all.concat(parseSheet(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:'', raw:true})));
-    }
-  }catch(e){ toast(e.message || 'No pude leer el reporte.'); return }
+    }catch(e){ skip.push(f.name) }   // p. ej. el de hosteo: no trae NAME/ROOM, se salta y sigue con los demás
+  }
+  if (!all.length){ toast(skip.length ? `No es export del CRM: ${skip.join(', ')}` : 'No pude leer el reporte.'); return }
+  if (skip.length) setTimeout(() => toast(`Me salté ${skip.join(', ')}: no es export del CRM`), 2600);
   const mine = all.filter(myOpen).length, im = actImportMine(all), n = actReconcile(all); actSave(); paintTurno();
   if (!mine && !n) toast(`Revisé ${all.length} filas: ninguna con "OPEN ${CFG.ME}" ni de tus abordados`);
-  else toast(`${all.length} filas · ${mine} con OPEN ${CFG.ME} · ${im.add} abordados nuevos · ${im.claim} invitaciones tuyas · ${n} actualizados`);
+  else toast(`${all.length} filas · ${mine} con OPEN ${CFG.ME} · ${im.add} abordados nuevos · ${n} actualizados`);
 }
 
 /* Cálculos de un periodo (de/a: YYYY-MM-DD). Todo se cuenta por el día en que abordaste al huésped. */
@@ -1724,7 +1734,7 @@ function paintTurno(){
       <div class="blactions"><label class="btn soft sm" for="fileRep">Cruzar con reporte</label>${Object.keys(ACT.recs).length ? '<button class="btn soft sm" type="button" data-actcsv>Descargar CSV</button>' : ''}</div>
       <p class="hint">Después de ${CFG.CALLS_KEEP_DAYS} días los abordados se quedan sin nombre; los números se conservan. El respaldo de Pendientes también guarda este registro.</p>
     </section>`;
-  m.innerHTML = head + per + rates + funnel + why + org + misc + list + tools;
+  m.innerHTML = head + resHTML() + per + rates + funnel + why + org + misc + list + tools;
 }
 function actCSV(){
   const out = [['fecha','hora','habitacion','nombre','origen','no_califica','motivo','informado','cupon','interesado','firma','asistio','q_out','contrato']];
@@ -1750,7 +1760,11 @@ function actMerge(inc){
   for (const [d, s] of Object.entries(inc.snaps)) ACT.snaps[d] = {ids:[...new Set([...(ACT.snaps[d] ? ACT.snaps[d].ids : []), ...s.ids])], at:Math.max(s.at, ACT.snaps[d] ? ACT.snaps[d].at : 0)};
   return n;
 }
+// Resumen del mes: lo calcula cruce.html (aquí solo se leen los números)
+let RESUM = null, RESUM_M = null;
+const resHTML = () => window.GLResumen ? GLResumen.html(RESUM, RESUM_M) : '';
 $('#mainT').addEventListener('click', e => {
+  const rm = e.target.closest('[data-resm]'); if (rm){ RESUM_M = rm.dataset.resm; paintTurno(); return }
   const li = e.target.closest('[data-recopen]'); if (li){ openSheet(li.dataset.recopen); return }
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.shift === 'start'){ shiftStart(); toast('Turno empezado ' + hhmm(Date.now())); paintTurno(); return }
@@ -1898,6 +1912,7 @@ function loadDemo(){
   else { if (saved) store.del(KEY); loadDemo() }
   listaLoad();
   paintCalls();
+  if (window.GLResumen) GLResumen.load(s => { RESUM = s; paintTurno() });
   if (blOld()) setTimeout(() => toast('Tienes pendientes de otro día sin pasar al CRM'), 600);
 })();
 </script>
