@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- GuestyLIVE · v1.43 -->
+<!-- GuestyLIVE · v1.44 -->
 <html lang="es-MX">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GuestyLIVE v1.43</title>
+<title>GuestyLIVE v1.44</title>
 <meta name="theme-color" content="#F3F6F6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0C1312" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
@@ -491,7 +491,7 @@ function fitUI(){
 fitUI(); addEventListener('resize', () => { if (fitUI() && typeof fitWrap === 'function') fitWrap() });
 
 /* ============ CONFIGURACIÓN (edítala aquí) ============ */
-const APP_VERSION = '1.43';   // súbela en cada cambio
+const APP_VERSION = '1.44';   // súbela en cada cambio
 const CFG = {
   QPRE: { NQ:['No califica','stop'], NC:['No contactado','warn'], CO:['Contactado','acc'], Q:['Calificado','ok'], CT:['CT','own'] },
   QOUT: { NS:['No show','stop'], Q:['Calificó','ok'], QA:['Calificó A','ok'], QB:['Calificó B','ok'], CT:['CT','own'], CTG:['CTG','own'], NQ:['No calificó','stop'] },
@@ -557,7 +557,14 @@ const store = {
   del(k){ try{ localStorage.removeItem(k) }catch(e){} },
 };
 
-let DATA = null, DEMO = false, filter = null, noUVC = false, noDep = false, preQ = {NC:true, CO:false}, arrDate = null, sheetId = null, lastAuto = '';
+// Filtros de "Preferred · para cartita": todos se prenden o apagan a mano y se guardan en el dispositivo.
+// Los valores por defecto reproducen las reglas que antes eran fijas (v1.43).
+const PF_KEY = 'huespedes_prefiltros';
+const PF_DEF = {NC:true, CO:false, NQ:false, inv:true, hoy:true, man:false, uvc:false, mice:true, cr:false, stop:false};
+const PF_OPTS = [['inv','invitados'],['hoy','salen hoy'],['man','salen mañana'],['uvc','UVC'],['mice','MICE'],['cr','agencias CR'],['stop','notas que no califican']];
+let PF = (() => { try{ return {...PF_DEF, ...(JSON.parse(store.get(PF_KEY) || 'null') || {})} }catch(e){ return {...PF_DEF} } })();
+const pfSave = () => store.set(PF_KEY, JSON.stringify(PF));
+let DATA = null, DEMO = false, filter = null, arrDate = null, sheetId = null, lastAuto = '';
 const SORT_KEY = 'guestylive_orden_lista';
 let listSort = store.get(SORT_KEY) === 'az' ? 'az' : 'room';   // orden de las listas filtradas: 'room' | 'az'
 const byRoom = (a,b) => a.room.localeCompare(b.room,'es',{numeric:true});
@@ -902,9 +909,20 @@ const FILTERS = {
   dep: ['Salen hoy', r => r.out === dayKey()],
   memb:['Socios UVC', r => !!r.memb],
   nc:  ['No contactados', r => qBase(r) === 'NC'],
-  // NC y CO se eligen con los botones de la lista; CO solo si aún no está invitado
-  pre: ['Preferred · para cartita', r => { if (!isPref(r) || (r.out && r.out <= dayKey())) return false;   // los que salen hoy nunca: la cartita ya no llega
-    const q = eff(r,'qpre'); return (preQ.NC && q === 'NC') || (preQ.CO && q === 'CO' && !eff(r,'INV')) }],
+  // Todo se elige con los botones de la lista (PF): estatus NC/CO/NQ y cada "Quitar …"
+  pre: ['Preferred · para cartita', r => {
+    if (!isPref(r)) return false;
+    const t = dayKey();
+    if (PF.hoy && r.out && r.out <= t) return false;
+    if (PF.man && r.out === addDays(t, 1)) return false;
+    if (PF.uvc && isUVC(r)) return false;
+    if (PF.mice && isMICE(r)) return false;
+    if (PF.cr && isCRAgency(r)) return false;
+    if (PF.stop && tagsOf(r).some(x => x[1] === 'stop')) return false;
+    if (PF.inv && eff(r,'INV')) return false;
+    let q = eff(r,'qpre');
+    if (!PF.mice && q === 'NQ' && isMICE(r) && !mine(r,'qpre')) q = r.qpre || 'NC';   // MICE sin quitar: su estatus real del CRM
+    return (PF.NC && q === 'NC') || (PF.CO && q === 'CO') || (PF.NQ && q === 'NQ') }],
 };
 function tilesHTML(){
   return Object.entries(FILTERS).map(([k,[l,fn]]) =>
@@ -929,8 +947,6 @@ function render(){
   if (list === null && filter){
     label = FILTERS[filter][0];
     list = rows().filter(FILTERS[filter][1]).sort(listSort === 'az' ? byName : byRoom);
-    if (filter === 'pre' && noUVC){ list = list.filter(r => !isUVC(r)); label += ' · sin UVC' }
-    if (filter === 'pre' && noDep){ const tm = addDays(dayKey(), 1); list = list.filter(r => !r.out || r.out > tm); label += ' · sin salen mañana' }
     if (filter !== 'arr'){
       const cnt = new Map(); for (const r of list) if (r.in) cnt.set(r.in, (cnt.get(r.in)||0) + 1);
       const days = [...cnt.keys()].sort().reverse();   // más reciente primero
@@ -950,7 +966,7 @@ function render(){
   if (list === null){ ul.innerHTML = ''; meta.innerHTML = ''; return }
   const LIM = (!nq && filter) ? 500 : 40, shown = list.slice(0, LIM);
   meta.innerHTML = list.length
-    ? `<span>${label ? esc(label)+' · ' : ''}${list.length} resultado${list.length===1?'':'s'}${list.length>LIM?' · mostrando '+LIM:''}</span>${label ? `<span class="metaact"><span class="sortseg" role="group" aria-label="Ordenar"><button type="button" data-sort="room" aria-pressed="${listSort==='room'}">Hab.</button><button type="button" data-sort="az" aria-pressed="${listSort==='az'}">A–Z</button></span><button type="button" data-unfilter>Quitar filtro</button></span>${filter === 'pre' && !nq ? `<div class="preopts"><span class="sortseg" role="group" aria-label="Estatus"><button type="button" data-preq="NC" aria-pressed="${preQ.NC}">NC</button><button type="button" data-preq="CO" aria-pressed="${preQ.CO}">CO</button></span><button type="button" class="nouvc" data-nouvc aria-pressed="${noUVC}">${noUVC ? '✓ Sin UVC' : 'Quitar UVC'}</button><button type="button" class="nouvc" data-nodep aria-pressed="${noDep}">${noDep ? '✓ Sin salen mañana' : 'Quitar salen mañana'}</button></div>` : ''}` : ''}`
+    ? `<span>${label ? esc(label)+' · ' : ''}${list.length} resultado${list.length===1?'':'s'}${list.length>LIM?' · mostrando '+LIM:''}</span>${label ? `<span class="metaact"><span class="sortseg" role="group" aria-label="Ordenar"><button type="button" data-sort="room" aria-pressed="${listSort==='room'}">Hab.</button><button type="button" data-sort="az" aria-pressed="${listSort==='az'}">A–Z</button></span><button type="button" data-unfilter>Quitar filtro</button></span>${filter === 'pre' && !nq ? `<div class="preopts"><span class="sortseg" role="group" aria-label="Estatus">${['NC','CO','NQ'].map(k => `<button type="button" data-preq="${k}" aria-pressed="${PF[k]}">${k}</button>`).join('')}</span>${PF_OPTS.map(([k,l]) => `<button type="button" class="nouvc" data-pf="${k}" aria-pressed="${PF[k]}">${PF[k] ? '✓ Sin ' : 'Quitar '}${esc(l)}</button>`).join('')}${JSON.stringify(PF) !== JSON.stringify(PF_DEF) ? '<button type="button" data-pfreset>Restablecer</button>' : ''}</div>` : ''}` : ''}`
     : '';
   ul.innerHTML = shown.length ? shown.map(r => cardHTML(r, q)).join('')
     : `<li class="empty"><b>Nadie con “${esc(q.trim())}”</b>Revisa el número o prueba con otro apellido.</li>`;
@@ -1139,14 +1155,14 @@ $('#q').addEventListener('keydown', e => {
 $('#clear').addEventListener('click', () => { setQ(''); lastAuto = ''; render(); $('#q').focus() });
 $('#results').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openSheet(c.dataset.id) });
 $('#meta').addEventListener('click', e => {
-  if (e.target.closest('[data-unfilter]')){ filter = null; arrDate = null; noUVC = false; noDep = false; render(); return }
-  if (e.target.closest('[data-nouvc]')){ noUVC = !noUVC; render(); return }
-  if (e.target.closest('[data-nodep]')){ noDep = !noDep; render(); return }
-  const pq = e.target.closest('[data-preq]'); if (pq){ const k = pq.dataset.preq, o = k === 'NC' ? 'CO' : 'NC'; if (preQ[k] && !preQ[o]) return; preQ[k] = !preQ[k]; render(); return }
+  if (e.target.closest('[data-unfilter]')){ filter = null; arrDate = null; render(); return }
+  if (e.target.closest('[data-pfreset]')){ PF = {...PF_DEF}; pfSave(); render(); return }
+  const pf = e.target.closest('[data-pf]'); if (pf){ PF[pf.dataset.pf] = !PF[pf.dataset.pf]; pfSave(); render(); return }
+  const pq = e.target.closest('[data-preq]'); if (pq){ const k = pq.dataset.preq; if (PF[k] && ['NC','CO','NQ'].filter(x => PF[x]).length === 1) return; PF[k] = !PF[k]; pfSave(); render(); return }
   const s = e.target.closest('[data-sort]'); if (s && s.dataset.sort !== listSort){ listSort = s.dataset.sort; store.set(SORT_KEY, listSort); render() }
 });
 $('#dates').addEventListener('click', e => { const b = e.target.closest('.dchip'); if (!b) return; arrDate = b.dataset.d || null; render() });
-$('#tiles').addEventListener('click', e => { const b = e.target.closest('.tile'); if (!b) return; filter = filter === b.dataset.f ? null : b.dataset.f; arrDate = null; noUVC = false; noDep = false; render() });
+$('#tiles').addEventListener('click', e => { const b = e.target.closest('.tile'); if (!b) return; filter = filter === b.dataset.f ? null : b.dataset.f; arrDate = null; render() });
 $('#welcome').addEventListener('click', e => { const b = e.target.closest('[data-try]'); if (b){ setQ(b.dataset.try); lastAuto = ''; render() } });
 let clearArm = 0;
 $('#sheetBody').addEventListener('click', async e => {
